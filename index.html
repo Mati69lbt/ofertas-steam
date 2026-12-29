@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ofertas de menos de US$2</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#1b2838;color:#dbe4ec}
+main{max-width:900px;margin:auto;padding:16px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+input,select,.boton{font:inherit;padding:8px;border-radius:6px;border:0;background:#316282;color:#fff;text-decoration:none}
+input{flex:1;min-width:180px}
+.juego{display:flex;gap:12px;align-items:center;background:#16202d;margin:6px 0;padding:8px;border-radius:8px;color:inherit;text-decoration:none}
+.juego img{width:120px;border-radius:4px}
+.info{flex:1;min-width:0}
+small{display:block;color:#8f98a0}
+.precio{text-align:right;white-space:nowrap}
+.precio b{color:#beee11}
+@media(max-width:500px){.juego img{width:80px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Ofertas de menos de US$2</h1>
+<p id="estado">Cargando...</p>
+<a class="boton" id="actualizar" hidden target="_blank" rel="noopener">Actualizar ofertas</a>
+<div class="filtros">
+  <input id="texto" type="search" placeholder="Buscar por nombre">
+  <select id="genero"><option value="">Todos los géneros</option></select>
+  <select id="resenas">
+    <option value="70">Buenas reseñas (70% o más)</option>
+    <option value="85">Muy buenas (85% o más)</option>
+    <option value="0">Todas</option>
+  </select>
+  <select id="orden">
+    <option value="positivas">Mejor valorados</option>
+    <option value="precio">Más baratos</option>
+    <option value="descuento">Mayor descuento</option>
+  </select>
+</div>
+<div id="lista"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let juegos = [], fecha = '';
+
+// En GitHub Pages, arma el link al botón "Run workflow"
+if (location.hostname.endsWith('.github.io')) {
+  const usuario = location.hostname.split('.')[0], repo = location.pathname.split('/')[1];
+  $('actualizar').href = `https://github.com/${usuario}/${repo}/actions/workflows/actualizar.yml`;
+  $('actualizar').hidden = false;
+}
+
+function crear(etiqueta, texto, clase) {
+  const e = document.createElement(etiqueta);
+  if (texto) e.textContent = texto;
+  if (clase) e.className = clase;
+  return e;
+}
+
+function mostrar() {
+  const t = $('texto').value.toLowerCase(), g = $('genero').value;
+  const min = +$('resenas').value, orden = $('orden').value;
+  const res = juegos
+    .filter(j => j.nombre.toLowerCase().includes(t) && (!g || j.tags.includes(g)) && (!min || j.positivas >= min))
+    .sort((a, b) => orden === 'precio' ? a.precio - b.precio : (b[orden] ?? 0) - (a[orden] ?? 0));
+  $('estado').textContent = `${res.length} juegos. Actualizado: ${fecha}`;
+  $('lista').replaceChildren(...res.map(j => {
+    const a = crear('a', '', 'juego');
+    a.href = j.url; a.target = '_blank'; a.rel = 'noopener';
+    const img = crear('img'); img.src = j.imagen ?? ''; img.alt = ''; img.loading = 'lazy';
+    const info = crear('div', '', 'info');
+    info.append(crear('div', j.nombre),
+      crear('small', j.positivas ? `${j.resena} (${j.positivas}%)` : 'Sin reseñas suficientes'),
+      crear('small', j.tags.slice(0, 4).join(', ')));
+    const precio = crear('div', '', 'precio');
+    precio.append(crear('b', `US$${(j.precio / 100).toFixed(2)}`), crear('small', `-${j.descuento}%`));
+    a.append(img, info, precio);
+    return a;
+  }));
+}
+
+fetch('data.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
+  juegos = d.juegos;
+  fecha = new Date(d.fecha).toLocaleString('es-AR');
+  [...new Set(juegos.flatMap(j => j.tags))].sort((a, b) => a.localeCompare(b, 'es'))
+    .forEach(g => $('genero').append(new Option(g, g)));
+  ['texto', 'genero', 'resenas', 'orden'].forEach(id => $(id).addEventListener('input', mostrar));
+  mostrar();
+}).catch(() => $('estado').textContent = 'No se pudieron cargar las ofertas. Ejecutá la actualización en GitHub.');
+</script>
+</body>
+</html>
