@@ -1,12 +1,12 @@
-// Trae las ofertas de Steam (precios de Argentina) de menos de US$2 y genera data.json
+// Trae las ofertas de Steam (precios de Argentina) de entre US$1 y US$2 y genera data.json
 import { writeFile } from 'node:fs/promises';
 
-const MAX = 200; // en centavos: menos de US$2,00
+const MIN = 100, MAX = 200; // en centavos: de US$1,00 a US$1,99
 const UA = { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'es-ES' };
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
 async function json(url) {
-  for (let intento = 1; intento <= 4; intento++) {
+  for (let intento = 1; intento <= 6; intento++) {
     const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30000) });
     if (r.ok) return r.json();
     console.log(`Steam respondió ${r.status}, reintento ${intento}`);
@@ -41,13 +41,13 @@ async function main() {
   const nombres = Object.fromEntries(
     (await json('https://store.steampowered.com/tagdata/populartags/spanish')).map(t => [t.tagid, t.name]));
   const juegos = new Map();
-  for (let start = 0; start < 20000; start += 100) {
-    const q = new URLSearchParams({ specials: 1, maxprice: 5, sort_by: 'Price_ASC', supportedlang: 'spanish,latam',
+  for (let start = 0; start < 60000; start += 100) {
+    const q = new URLSearchParams({ category1: 998, specials: 1, maxprice: 5, sort_by: 'Price_ASC', supportedlang: 'spanish,latam',
       cc: 'ar', l: 'spanish', start, count: 100, infinite: 1 });
     const d = await json('https://store.steampowered.com/search/results/?' + q);
     const filas = leerFilas(d.results_html ?? '');
     for (const j of filas) {
-      if (j.precio !== null && j.precio > 0 && j.precio < MAX && j.descuento > 0 && j.url && j.nombre) {
+      if (j.precio !== null && j.precio >= MIN && j.precio < MAX && j.descuento > 0 && j.url && j.nombre) {
         juegos.set(j.url, { ...j, tags: j.tags.map(t => nombres[t]).filter(Boolean) });
       }
     }

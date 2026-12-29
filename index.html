@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ofertas de menos de US$2</title>
+<title>Ofertas de US$1 a US$2</title>
 <style>
 body{margin:0;font-family:system-ui,sans-serif;background:#1b2838;color:#dbe4ec}
 main{max-width:900px;margin:auto;padding:16px}
@@ -21,7 +21,7 @@ small{display:block;color:#8f98a0}
 </head>
 <body>
 <main>
-<h1>Ofertas de menos de US$2</h1>
+<h1>Ofertas de US$1 a US$2</h1>
 <p id="estado">Cargando...</p>
 <a class="boton" id="actualizar" hidden target="_blank" rel="noopener">Actualizar ofertas</a>
 <div class="filtros">
@@ -39,10 +39,11 @@ small{display:block;color:#8f98a0}
   </select>
 </div>
 <div id="lista"></div>
+<button class="boton" id="mas" hidden>Ver más</button>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let juegos = [], fecha = '';
+let juegos = [], fecha = '', limite = 100;
 
 // En GitHub Pages, arma el link al botón "Run workflow"
 if (location.hostname.endsWith('.github.io')) {
@@ -65,7 +66,7 @@ function mostrar() {
     .filter(j => j.nombre.toLowerCase().includes(t) && (!g || j.tags.includes(g)) && (!min || j.positivas >= min))
     .sort((a, b) => orden === 'precio' ? a.precio - b.precio : (b[orden] ?? 0) - (a[orden] ?? 0));
   $('estado').textContent = `${res.length} juegos. Actualizado: ${fecha}`;
-  $('lista').replaceChildren(...res.map(j => {
+  $('lista').replaceChildren(...res.slice(0, limite).map(j => {
     const a = crear('a', '', 'juego');
     a.href = j.url; a.target = '_blank'; a.rel = 'noopener';
     const img = crear('img'); img.src = j.imagen ?? ''; img.alt = ''; img.loading = 'lazy';
@@ -78,6 +79,7 @@ function mostrar() {
     a.append(img, info, precio);
     return a;
   }));
+  $('mas').hidden = res.length <= limite;
 }
 
 fetch('data.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
@@ -85,7 +87,8 @@ fetch('data.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
   fecha = new Date(d.fecha).toLocaleString('es-AR');
   [...new Set(juegos.flatMap(j => j.tags))].sort((a, b) => a.localeCompare(b, 'es'))
     .forEach(g => $('genero').append(new Option(g, g)));
-  ['texto', 'genero', 'resenas', 'orden'].forEach(id => $(id).addEventListener('input', mostrar));
+  ['texto', 'genero', 'resenas', 'orden'].forEach(id => $(id).addEventListener('input', () => { limite = 100; mostrar(); }));
+  $('mas').addEventListener('click', () => { limite += 100; mostrar(); });
   mostrar();
 }).catch(() => $('estado').textContent = 'No se pudieron cargar las ofertas. Ejecutá la actualización en GitHub.');
 </script>
