@@ -6,25 +6,31 @@
 <title>Ofertas de US$1 a US$2</title>
 <style>
 body{margin:0;font-family:system-ui,sans-serif;background:#1b2838;color:#dbe4ec}
-main{max-width:900px;margin:auto;padding:16px}
-.filtros{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+main{padding:16px}
+h1{margin:0 0 4px}
+#fecha{margin:0 0 12px;color:#8f98a0}
+.filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
 input,select,.boton{font:inherit;padding:8px;border-radius:6px;border:0;background:#316282;color:#fff;text-decoration:none}
 input{flex:1;min-width:180px}
-.juego{display:flex;gap:12px;align-items:center;background:#16202d;margin:6px 0;padding:8px;border-radius:8px;color:inherit;text-decoration:none}
-.juego img{width:120px;border-radius:4px}
+@media(max-width:700px){.filtros{flex-direction:column;align-items:stretch}}
+#lista{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media(max-width:1100px){#lista{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){#lista{grid-template-columns:repeat(2,1fr)}}
+.juego{display:flex;flex-direction:column;background:#16202d;padding:8px;border-radius:8px;color:inherit;text-decoration:none}
+.juego img{width:100%;border-radius:4px}
 .info{flex:1;min-width:0}
 small{display:block;color:#8f98a0}
-.precio{text-align:right;white-space:nowrap}
+.precio{white-space:nowrap}
 .precio b{color:#beee11}
-@media(max-width:500px){.juego img{width:80px}}
+#mas{display:block;margin:12px auto}
 </style>
 </head>
 <body>
 <main>
-<h1>Ofertas de US$1 a US$2</h1>
-<p id="estado">Cargando...</p>
-<a class="boton" id="actualizar" hidden target="_blank" rel="noopener">Actualizar ofertas</a>
+<h1 id="titulo">Ofertas de US$1 a US$2</h1>
+<p id="fecha">Cargando...</p>
 <div class="filtros">
+  <a class="boton" id="actualizar" hidden target="_blank" rel="noopener">Actualizar ofertas</a>
   <input id="texto" type="search" placeholder="Buscar por nombre">
   <select id="genero"><option value="">Todos los géneros</option></select>
   <select id="resenas">
@@ -34,8 +40,11 @@ small{display:block;color:#8f98a0}
   </select>
   <select id="orden">
     <option value="positivas">Mejor valorados</option>
-    <option value="precio">Más baratos</option>
     <option value="descuento">Mayor descuento</option>
+    <option value="precio_asc">Precio: menor a mayor</option>
+    <option value="precio_desc">Precio: mayor a menor</option>
+    <option value="nombre_asc">Nombre: A a Z</option>
+    <option value="nombre_desc">Nombre: Z a A</option>
   </select>
 </div>
 <div id="lista"></div>
@@ -59,19 +68,29 @@ function crear(etiqueta, texto, clase) {
   return e;
 }
 
+const ORDENES = {
+  positivas: (a, b) => (b.positivas ?? 0) - (a.positivas ?? 0),
+  descuento: (a, b) => (b.descuento ?? 0) - (a.descuento ?? 0),
+  precio_asc: (a, b) => a.precio - b.precio,
+  precio_desc: (a, b) => b.precio - a.precio,
+  nombre_asc: (a, b) => a.nombre.localeCompare(b.nombre, 'es'),
+  nombre_desc: (a, b) => b.nombre.localeCompare(a.nombre, 'es'),
+};
+
 function mostrar() {
   const t = $('texto').value.toLowerCase(), g = $('genero').value;
   const min = +$('resenas').value, orden = $('orden').value;
   const res = juegos
     .filter(j => j.nombre.toLowerCase().includes(t) && (!g || j.tags.includes(g)) && (!min || j.positivas >= min))
-    .sort((a, b) => orden === 'precio' ? a.precio - b.precio : (b[orden] ?? 0) - (a[orden] ?? 0));
-  $('estado').textContent = `${res.length} juegos. Actualizado: ${fecha}`;
-  $('lista').replaceChildren(...res.slice(0, limite).map(j => {
+    .sort(ORDENES[orden]);
+  $('titulo').textContent = `Ofertas de US$1 a US$2 (${res.length} juegos)`;
+  $('fecha').textContent = `Actualizado: ${fecha}`;
+  $('lista').replaceChildren(...res.slice(0, limite).map((j, i) => {
     const a = crear('a', '', 'juego');
     a.href = j.url; a.target = '_blank'; a.rel = 'noopener';
     const img = crear('img'); img.src = j.imagen ?? ''; img.alt = ''; img.loading = 'lazy';
     const info = crear('div', '', 'info');
-    info.append(crear('div', j.nombre),
+    info.append(crear('div', `${i + 1}. ${j.nombre}`),
       crear('small', j.positivas ? `${j.resena} (${j.positivas}%)` : 'Sin reseñas suficientes'),
       crear('small', j.tags.slice(0, 4).join(', ')));
     const precio = crear('div', '', 'precio');
@@ -84,13 +103,13 @@ function mostrar() {
 
 fetch('data.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
   juegos = d.juegos;
-  fecha = new Date(d.fecha).toLocaleString('es-AR');
+  fecha = new Date(d.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: true });
   [...new Set(juegos.flatMap(j => j.tags))].sort((a, b) => a.localeCompare(b, 'es'))
     .forEach(g => $('genero').append(new Option(g, g)));
   ['texto', 'genero', 'resenas', 'orden'].forEach(id => $(id).addEventListener('input', () => { limite = 100; mostrar(); }));
   $('mas').addEventListener('click', () => { limite += 100; mostrar(); });
   mostrar();
-}).catch(() => $('estado').textContent = 'No se pudieron cargar las ofertas. Ejecutá la actualización en GitHub.');
+}).catch(() => $('fecha').textContent = 'No se pudieron cargar las ofertas. Ejecutá la actualización en GitHub.');
 </script>
 </body>
 </html>
